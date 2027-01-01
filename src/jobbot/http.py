@@ -192,13 +192,13 @@ class HttpClient:
     async def get_json(self, url: str, **kwargs: Any) -> Any:
         body = await self.get_bytes(url, **kwargs)
         try:
-            return json.loads(body)
+            return await asyncio.to_thread(json.loads, body)
         except ValueError as exc:
             raise HttpError(url, None, f"invalid JSON: {exc}") from exc
 
     async def post_json(self, url: str, *, json_body: Any = None, **kwargs: Any) -> Any:
         body = await self.post_bytes(url, json_body=json_body, **kwargs)
         try:
-            return json.loads(body)
+            return await asyncio.to_thread(json.loads, body)
         except ValueError as exc:
             raise HttpError(url, None, f"invalid JSON: {exc}") from exc

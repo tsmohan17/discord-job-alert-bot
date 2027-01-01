@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 import re
@@ -157,7 +158,7 @@ class LinkedInSource(JobSource):
             except BlockedError as exc:
                 blocked = exc
                 break
-            for job in parse_search_html(html, now):
+            for job in await asyncio.to_thread(parse_search_html, html, now):
                 jobs.setdefault(job.job_id, job)
         if blocked and not jobs:
             raise blocked
@@ -179,7 +180,7 @@ class LinkedInSource(JobSource):
         except (BlockedError, HttpError) as exc:
             log.info("linkedin: could not enrich %s (%s); posting without years", job.job_id, exc)
             return replace(job, needs_detail=False)
-        exp = parse_detail_html(html)
+        exp = await asyncio.to_thread(parse_detail_html, html)
         if exp is None:
             return replace(job, needs_detail=False)
         return replace(job, yoe_min=exp[0], yoe_max=exp[1], needs_detail=False)

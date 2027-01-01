@@ -23,7 +23,7 @@ from .base import FeedSource, SourceError
 
 log = logging.getLogger(__name__)
 
-BOARD_DELAY_SECONDS = 1.0
+BOARD_DELAY_SECONDS = 2.5
 PAGE_SIZE = 20
 MAX_PAGES = 25  # at most 500 postings per site per run
 _HOST_RE = re.compile(r"^(?P<tenant>[^.]+)\.(?P<wd>wd\d+)\.myworkday(?:jobs|site)\.com$", re.I)
@@ -146,6 +146,7 @@ def parse_workday_page(board: WorkdayBoard, payload: dict[str, Any]) -> list[Job
 class WorkdaySource(FeedSource):
     name = "workday"
     label = "Workday"
+    ttl_seconds = 60 * 60
 
     def __init__(self, http: HttpClient, boards: list[WorkdayBoard]) -> None:
         super().__init__()

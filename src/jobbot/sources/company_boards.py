@@ -5,6 +5,7 @@ list of companies from companies.json and filters their jobs in memory."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from pathlib import Path
@@ -197,7 +198,7 @@ class _BoardSource(FeedSource):
                 failures += 1
                 log.warning("%s board %r skipped: %s", self.name, slug, exc)
                 continue
-            jobs.extend(self.parse(slug, payload))
+            jobs.extend(await asyncio.to_thread(self.parse, slug, payload))
         if self.slugs and failures == len(self.slugs):
             raise SourceError(self.name, "every configured board failed")
         return jobs
@@ -210,6 +211,43 @@ class AshbySource(_BoardSource):
 
     def parse(self, slug: str, payload: Any) -> list[Job]:
         return parse_ashby(slug, payload)
+
+    async def load(self) -> list[Job]:
+        from .deel import DEEL_CAREERS_URL, parse_deel_careers_html
+
+        jobs: list[Job] = []
+        failures = 0
+        for slug in self.slugs:
+            if slug.lower() == "deel":
+                try:
+                    html = await self.http.get_text(
+                        DEEL_CAREERS_URL, delay=BOARD_DELAY_SECONDS, retries=1
+                    )
+                except BlockedError:
+                    raise
+                except HttpError as exc:
+                    failures += 1
+                    log.warning("ashby board %r (deel careers) skipped: %s", slug, exc)
+                    continue
+                jobs.extend(await asyncio.to_thread(parse_deel_careers_html, html))
+                continue
+            try:
+                payload = await self.http.get_json(
+                    self.url_template.format(slug=slug),
+                    params=self.params,
+                    delay=BOARD_DELAY_SECONDS,
+                    retries=1,
+                )
+            except BlockedError:
+                raise
+            except HttpError as exc:
+                failures += 1
+                log.warning("%s board %r skipped: %s", self.name, slug, exc)
+                continue
+            jobs.extend(await asyncio.to_thread(self.parse, slug, payload))
+        if self.slugs and failures == len(self.slugs):
+            raise SourceError(self.name, "every configured board failed")
+        return jobs
 
 
 class GreenhouseSource(_BoardSource):
