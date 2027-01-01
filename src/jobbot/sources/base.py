@@ -7,6 +7,9 @@ from datetime import timedelta
 
 from ..models import Job, SearchQuery
 
+# Serialize heavy FeedSource refreshes so all multi-MB board families do not spike RAM at once.
+_FEED_LOAD_LOCK = asyncio.Lock()
+
 
 class SourceError(Exception):
     """A source could not be read. `blocked` means the site refused us."""
@@ -56,9 +59,12 @@ class FeedSource(JobSource):
         async with self._lock:
             if self._cache and time.monotonic() - self._cache[0] < self.ttl_seconds:
                 return self._cache[1]
-            jobs = await self.load()
-            self._cache = (time.monotonic(), jobs)
-            return jobs
+            async with _FEED_LOAD_LOCK:
+                if self._cache and time.monotonic() - self._cache[0] < self.ttl_seconds:
+                    return self._cache[1]
+                jobs = await self.load()
+                self._cache = (time.monotonic(), jobs)
+                return jobs
 
     async def fetch(self, query: SearchQuery, window: timedelta) -> list[Job]:
         return await self._jobs()

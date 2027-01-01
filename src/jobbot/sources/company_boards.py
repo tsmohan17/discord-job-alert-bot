@@ -6,6 +6,7 @@ list of companies from companies.json and filters their jobs in memory."""
 from __future__ import annotations
 
 import asyncio
+import gc
 import json
 import logging
 from pathlib import Path
@@ -199,6 +200,8 @@ class _BoardSource(FeedSource):
                 log.warning("%s board %r skipped: %s", self.name, slug, exc)
                 continue
             jobs.extend(await asyncio.to_thread(self.parse, slug, payload))
+            del payload
+            gc.collect()
         if self.slugs and failures == len(self.slugs):
             raise SourceError(self.name, "every configured board failed")
         return jobs
@@ -230,6 +233,8 @@ class AshbySource(_BoardSource):
                     log.warning("ashby board %r (deel careers) skipped: %s", slug, exc)
                     continue
                 jobs.extend(await asyncio.to_thread(parse_deel_careers_html, html))
+                del html
+                gc.collect()
                 continue
             try:
                 payload = await self.http.get_json(
@@ -245,6 +250,8 @@ class AshbySource(_BoardSource):
                 log.warning("%s board %r skipped: %s", self.name, slug, exc)
                 continue
             jobs.extend(await asyncio.to_thread(self.parse, slug, payload))
+            del payload
+            gc.collect()
         if self.slugs and failures == len(self.slugs):
             raise SourceError(self.name, "every configured board failed")
         return jobs
